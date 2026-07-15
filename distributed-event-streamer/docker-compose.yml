@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: stream-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - stream-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: stream-broker
+    ports:
+      - "9092:9092"
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_MIN_INSYNC_REPLICAS: 1
+      KAFKA_LOG_RETENTION_HOURS: 1
+    networks:
+      - stream-network
+
+  producer:
+    build:
+      context: .
+      dockerfile: Dockerfile.producer
+    container_name: stream-producer
+    ports:
+      - "8081:8081"
+    depends_on:
+      - kafka
+    command: ["./producer", "-brokers", "kafka:29092", "-port", "8081"]
+    networks:
+      - stream-network
+    restart: on-failure
+
+  consumer:
+    build:
+      context: .
+      dockerfile: Dockerfile.consumer
+    container_name: stream-consumer
+    ports:
+      - "8080:8080"
+    depends_on:
+      - kafka
+      - producer
+    command: ["./consumer", "-brokers", "kafka:29092", "-producer-url", "http://producer:8081", "-port", "8080"]
+    networks:
+      - stream-network
+    restart: on-failure
+
+networks:
+  stream-network:
+    name: stream-network
+    driver: bridge

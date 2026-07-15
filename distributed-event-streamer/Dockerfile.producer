@@ -1,0 +1,14 @@
+FROM golang:1.22-alpine AS builder
+WORKDIR /app
+COPY go.mod ./
+# Note: go.sum will be copied if exists, but we'll run a download fallback
+COPY . .
+RUN go mod tidy
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o producer ./cmd/producer/main.go
+
+FROM alpine:latest
+RUN apk --no-cache add ca-certificates
+WORKDIR /root/
+COPY --from=builder /app/producer .
+EXPOSE 8081
+ENTRYPOINT ["./producer"]

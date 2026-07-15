@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aether Stream V2 | Enterprise Distributed Event Streamer Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- ChartJS -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- CSS Style -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="glass-bg"></div>
+
+    <header>
+        <div class="header-left">
+            <div class="logo-orb">
+                <i class="fa-solid fa-circle-nodes"></i>
+            </div>
+            <div>
+                <h1>AETHER STREAM <span class="badge-v2">V2 PRO</span></h1>
+                <p class="subtitle">Distributed Event Streamer (Go • Apache Kafka • Docker)</p>
+            </div>
+        </div>
+        <div class="header-right">
+            <div class="status-badge" id="ws-status">
+                <span class="pulse-dot red" id="status-dot"></span>
+                <span id="status-text">OFFLINE</span>
+            </div>
+            <div class="info-badge">
+                <i class="fa-solid fa-code-branch"></i>
+                <span id="kafka-meta">Topic: telemetry-events</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="dashboard-grid">
+        <!-- TOP LEVEL METRICS -->
+        <section class="metrics-row">
+            <div class="metric-card glass">
+                <div class="card-icon blue"><i class="fa-solid fa-database"></i></div>
+                <div class="metric-info">
+                    <span class="label">Total Processed</span>
+                    <h3 id="stat-total">0</h3>
+                </div>
+            </div>
+            <div class="metric-card glass">
+                <div class="card-icon green"><i class="fa-solid fa-chart-line"></i></div>
+                <div class="metric-info">
+                    <span class="label">Telemetry Events</span>
+                    <h3 id="stat-telemetry">0</h3>
+                </div>
+            </div>
+            <div class="metric-card glass">
+                <div class="card-icon purple"><i class="fa-solid fa-credit-card"></i></div>
+                <div class="metric-info">
+                    <span class="label">Transactions</span>
+                    <h3 id="stat-transactions">0</h3>
+                </div>
+            </div>
+            <div class="metric-card glass glow-red" id="card-anomalies">
+                <div class="card-icon red"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                <div class="metric-info">
+                    <span class="label">Integrity Alerts</span>
+                    <h3 id="stat-anomalies">0</h3>
+                </div>
+            </div>
+            <div class="metric-card glass">
+                <div class="card-icon orange"><i class="fa-solid fa-gauge-high"></i></div>
+                <div class="metric-info">
+                    <span class="label">Throughput</span>
+                    <h3><span id="stat-throughput">0</span> <small>msg/s</small></h3>
+                </div>
+            </div>
+            <div class="metric-card glass">
+                <div class="card-icon cyan"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                <div class="metric-info">
+                    <span class="label">Avg Latency</span>
+                    <h3><span id="stat-latency">0</span> <small>ms</small></h3>
+                </div>
+            </div>
+        </section>
+
+        <!-- COLUMN 1: CONTROLS & SYSTEM TOPOLOGY -->
+        <div class="grid-col col-left">
+            <!-- SIMULATOR CONTROL PANEL -->
+            <div class="glass-card panel-simulator">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-sliders"></i> Simulator Injection Panel</h2>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="sim-running" checked>
+                        <label for="sim-running"></label>
+                    </div>
+                </div>
+                <div class="card-content">
+                    <div class="form-group">
+                        <div class="slider-label">
+                            <span>Emission Rate</span>
+                            <span id="val-rate">1000ms</span>
+                        </div>
+                        <input type="range" id="sim-rate" min="100" max="3000" step="100" value="1000">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sim-mix">Event Payload Mix</label>
+                        <select id="sim-mix">
+                            <option value="both">50% Telemetry / 50% Transactions</option>
+                            <option value="telemetry">100% Telemetry (IoT)</option>
+                            <option value="transaction">100% Transactions (Fintech)</option>
+                        </select>
+                    </div>
+
+                    <div class="separator"></div>
+
+                    <h3>Inject Consistency Failures</h3>
+                    <div class="switch-grid">
+                        <div class="switch-item">
+                            <div class="switch-info">
+                                <strong>Checksum Tampering</strong>
+                                <p>Simulates payload corruption / MITM</p>
+                            </div>
+                            <div class="mini-toggle">
+                                <input type="checkbox" id="inject-corrupt">
+                                <label for="inject-corrupt"></label>
+                            </div>
+                        </div>
+                        <div class="switch-item">
+                            <div class="switch-info">
+                                <strong>Sequence Jumps (Packet Loss)</strong>
+                                <p>Skips sequence indexes to test gaps</p>
+                            </div>
+                            <div class="mini-toggle">
+                                <input type="checkbox" id="inject-gap">
+                                <label for="inject-gap"></label>
+                            </div>
+                        </div>
+                        <div class="switch-item">
+                            <div class="switch-info">
+                                <strong>Value Spikes (Anomalies)</strong>
+                                <p>Triggers boundary rule alarms</p>
+                            </div>
+                            <div class="mini-toggle">
+                                <input type="checkbox" id="inject-anomaly">
+                                <label for="inject-anomaly"></label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONSUMER GROUP SCALING PANEL -->
+            <div class="glass-card panel-scaling">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-arrows-spin"></i> Consumer Group Scaling</h2>
+                    <span class="active-badge" id="lbl-active-consumers">1 ACTIVE THREAD</span>
+                </div>
+                <div class="card-content">
+                    <p class="panel-desc">Scale Go reader threads in the same consumer group. Watch Kafka dynamically rebalance topic partition allocations live.</p>
+                    <div class="scale-btn-group">
+                        <button class="btn-scale active" data-scale="1">1 Thread</button>
+                        <button class="btn-scale" data-scale="2">2 Threads</button>
+                        <button class="btn-scale" data-scale="3">3 Threads (Max)</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SYSTEM TOPOLOGY VIEW WITH SVG PATHS -->
+            <div class="glass-card panel-topology">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-network-wired"></i> Distributed Cluster Topology</h2>
+                </div>
+                <div class="card-content topology-wrapper" id="topology-wrapper-element">
+                    <!-- SVG Overlay for animated packet flows -->
+                    <svg class="topology-lines" id="topology-svg">
+                        <defs>
+                            <!-- Glow Filter -->
+                            <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                                <feGaussianBlur stdDeviation="3" result="blur" />
+                                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                            </filter>
+                        </defs>
+                        <!-- Connection paths -->
+                        <path id="path-prod-kafka" d="" class="connector-line" />
+                        <path id="path-kafka-cons" d="" class="connector-line" />
+                        
+                        <!-- Animating Particles -->
+                        <circle id="particle-prod-kafka" r="4" class="flow-particle cyan" filter="url(#glow)">
+                            <animateMotion id="anim-prod-kafka" dur="1s" repeatCount="indefinite" path="" fill="freeze" />
+                        </circle>
+                        <circle id="particle-kafka-cons" r="4" class="flow-particle purple" filter="url(#glow)">
+                            <animateMotion id="anim-kafka-cons" dur="1s" repeatCount="indefinite" path="" fill="freeze" />
+                        </circle>
+                    </svg>
+
+                    <div class="topo-node producer-node" id="node-producer">
+                        <div class="node-icon"><i class="fa-solid fa-gears"></i></div>
+                        <div class="node-label">
+                            <strong>Producer</strong>
+                            <span>Go Microservice</span>
+                        </div>
+                    </div>
+                    
+                    <div class="topo-node broker-node" id="node-kafka">
+                        <div class="node-icon"><i class="fa-solid fa-server"></i></div>
+                        <div class="node-label">
+                            <strong>Kafka Broker</strong>
+                            <span>Topic Partitions</span>
+                        </div>
+                    </div>
+
+                    <div class="topo-node consumer-node" id="node-consumer">
+                        <div class="node-icon"><i class="fa-solid fa-filter"></i></div>
+                        <div class="node-label">
+                            <strong>Consumer Group</strong>
+                            <span id="lbl-rebalance">Rebalancing OK</span>
+                        </div>
+                    </div>
+
+                    <div class="topo-node client-node active" id="node-dashboard">
+                        <div class="node-icon"><i class="fa-solid fa-desktop"></i></div>
+                        <div class="node-label">
+                            <strong>Web Dashboard</strong>
+                            <span>WebSockets</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- COLUMN 2: CHARTS & LOG CONSOLES -->
+        <div class="grid-col col-right">
+            <!-- LIVE CHARTS -->
+            <div class="glass-card panel-chart">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-chart-area"></i> Event Throughput & Health Analytics</h2>
+                    <div class="chart-legend">
+                        <span class="legend-item"><span class="legend-dot teal"></span> Telemetry</span>
+                        <span class="legend-item"><span class="legend-dot purple"></span> Transactions</span>
+                        <span class="legend-item"><span class="legend-dot red"></span> Anomalies</span>
+                    </div>
+                </div>
+                <div class="card-content chart-container">
+                    <canvas id="throughputChart"></canvas>
+                </div>
+            </div>
+
+            <!-- STREAMING TERMINAL CONSOLE -->
+            <div class="glass-card panel-terminal">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-terminal"></i> Live Consumer Payload Validator Logs</h2>
+                    <button class="btn-clear" id="btn-clear-console">Clear</button>
+                </div>
+                <div class="card-content terminal-console" id="terminal-body">
+                    <div class="terminal-line system-msg">[SYSTEM] Connecting to dashboard feed at ws://localhost:8080/ws...</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- MIDDLE ROW: KAFKA METADATA INSPECTOR & SCHEMA REGISTRY -->
+    <section class="details-section">
+        <!-- METADATA INSPECTOR -->
+        <div class="glass-card panel-metadata">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-circle-info"></i> Kafka Topic & Partition Metadata Broker Inspector</h2>
+                <button class="btn-clear" id="btn-refresh-meta"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
+            </div>
+            <div class="card-content table-responsive">
+                <table class="metadata-table">
+                    <thead>
+                        <tr>
+                            <th>Partition</th>
+                            <th>Partition Leader</th>
+                            <th>Replicas</th>
+                            <th>In-Sync Replicas (ISR)</th>
+                            <th>Start Offset</th>
+                            <th>End Offset</th>
+                            <th>Total Log Size</th>
+                        </tr>
+                    </thead>
+                    <tbody id="metadata-table-body">
+                        <tr>
+                            <td colspan="7" class="loading-meta">Fetching real-time broker metadata configurations...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- SCHEMA REGISTRY -->
+        <div class="glass-card panel-schema">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-file-code"></i> Simulated Event Schema Governance Registry</h2>
+                <div class="schema-tabs">
+                    <button class="tab-btn active" data-tab="telemetry">IoT Telemetry</button>
+                    <button class="tab-btn" data-tab="transaction">Fintech Transaction</button>
+                </div>
+            </div>
+            <div class="card-content schema-content">
+                <pre class="schema-code" id="schema-display-box"></pre>
+            </div>
+        </div>
+    </section>
+
+    <!-- ANOMALY TABLE -->
+    <section class="anomalies-section">
+        <div class="glass-card panel-table">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-shield-halved"></i> Global Integrity & Anomaly Ledger</h2>
+            </div>
+            <div class="card-content table-responsive">
+                <table class="anomaly-table">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Alert Type</th>
+                            <th>Event ID</th>
+                            <th>Description</th>
+                            <th>Severity</th>
+                            <th>Metadata Context</th>
+                        </tr>
+                    </thead>
+                    <tbody id="anomaly-table-body">
+                        <tr class="empty-row">
+                            <td colspan="6">No integrity anomalies detected. Pipeline running healthy.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer>
+        <p>© 2026 Aether Stream System. Built for recruiter verification of real-time data engineering pipelines.</p>
+    </footer>
+
+    <!-- App Logic -->
+    <script src="app.js"></script>
+</body>
+</html>
